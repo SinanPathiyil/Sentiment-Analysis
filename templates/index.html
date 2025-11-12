@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment Analyzer</title>
+    <style>
+        :root {
+            --primary-color: #4B612C;
+            --secondary-color: #e8ede3;
+            --font-color: #1a1a1a;
+            --border-color: #d5dacf;
+            --neutral-bg: #fffef9;
+            --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f9faf8;
+            font-family: var(--font-family);
+            color: var(--font-color);
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 8%;
+            border-bottom: 1px solid #e4e4e4;
+            background-color: #fff;
+        }
+
+        header h2 {
+            font-weight: 600;
+            color: #1e2d15;
+            font-size: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            background-color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px 30px 40px 30px;
+        }
+
+        h3 {
+            margin-top: 0;
+            font-size: 18px;
+            color: #2d2d2d;
+            font-weight: 600;
+        }
+
+        textarea {
+            width: 100%;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            outline: none;
+            padding: 15px;
+            resize: none;
+            font-size: 15px;
+            font-family: inherit;
+            line-height: 1.4;
+            min-height: 120px;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0px 0px 3px rgba(75, 97, 44, 0.2);
+        }
+
+        .buttons {
+            display: flex;
+            gap: 16px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .analyze-btn {
+            background-color: var(--primary-color);
+            color: #fff;
+        }
+
+        .analyze-btn:hover {
+            background-color: #3d4f23;
+        }
+
+        .clear-btn {
+            background-color: var(--secondary-color);
+            color: var(--font-color);
+        }
+
+        .clear-btn:hover {
+            background-color: #dfe7d9;
+        }
+
+        .result-box {
+            margin-top: 25px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px 20px;
+            background-color: var(--neutral-bg);
+        }
+
+        .result-box h4 {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0 0 8px 0;
+        }
+
+        .result-positive {
+            background-color: #e4f4ea;
+            border-left: 4px solid #28a745;
+            color: #1e4620;
+        }
+
+        .result-negative {
+            background-color: #f8d7da;
+            border-left: 4px solid #dc3545;
+            color: #6c1a1a;
+        }
+
+        .result-neutral {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            color: #7a6400;
+        }
+
+        .loading {
+            text-align: center;
+            font-style: italic;
+            margin-top: 15px;
+            color: #757575;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h2>Sentiment Analyzer</h2>
+    </header>
+
+    <main>
+        <div class="container">
+            <h3>Feedback</h3>
+            <textarea id="textInput" placeholder="Type or paste tweet text here..."></textarea>
+
+            <div class="buttons">
+                <button class="analyze-btn" onclick="analyzeSentiment()">🔍 Analyze</button>
+                <button class="clear-btn" onclick="clearText()">🧹 Clear</button>
+            </div>
+
+            <div id="loading" class="loading" style="display:none;">Analyzing sentiment...</div>
+
+            <div id="result" class="result-box" style="display:none;"></div>
+        </div>
+    </main>
+
+    <script>
+        async function analyzeSentiment() {
+            const text = document.getElementById('textInput').value.trim();
+            const resultBox = document.getElementById('result');
+            const loadingDiv = document.getElementById('loading');
+
+            resultBox.style.display = 'none';
+            loadingDiv.style.display = 'block';
+            resultBox.className = 'result-box';
+
+            if (!text) {
+                showResult('Please enter text before analyzing.', 'neutral');
+                return;
+            }
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text})
+                });
+                const data = await response.json();
+                loadingDiv.style.display = 'none';
+
+                if (data.success) {
+                    const sentiment = data.sentiment.toLowerCase();
+                    if (sentiment.includes('positive')) showResult('😊 Positive sentiment detected', 'positive');
+                    else if (sentiment.includes('negative')) showResult('😞 Negative sentiment detected', 'negative');
+                    else showResult('😐 Neutral sentiment detected', 'neutral');
+                } else {
+                    showResult('Error analyzing sentiment.', 'negative');
+                }
+            } catch {
+                loadingDiv.style.display = 'none';
+                showResult('Server connection failed.', 'negative');
+            }
+        }
+
+        function showResult(message, type) {
+            const resultBox = document.getElementById('result');
+            resultBox.innerHTML = `<h4>Result</h4><p>${message}</p>`;
+            resultBox.classList.add(`result-${type}`);
+            resultBox.style.display = 'block';
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function clearText() {
+            document.getElementById('textInput').value = '';
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('loading').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
